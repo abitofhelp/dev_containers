@@ -19,7 +19,13 @@ go 1.1.0, rust 1.0.2) are retired.
   and validates a document against the official OpenAPI schema.  `vacuum`
   0.43.2 (MIT), a single binary verified by SHA-256, lints documents with
   Spectral-compatible rulesets, so the image needs no Node.js.
-  `dev-doctor` reports both, and acceptance test A11 checks them.
+  `dev-doctor` reports both, and acceptance test A11 checks them (#10).
+- Ada image: PlantUML 1.2026.10, the native build that needs no JVM,
+  verified by SHA-256 and installed in `/opt/plantuml`, with `graphviz`,
+  `fontconfig` and `fonts-dejavu-core` from the dated snapshot, so diagrams
+  render in the container instead of on the host.  PlantUML exits 0 even
+  when it writes an empty SVG (for example, without fonts), so acceptance
+  test A12 checks the output, not only the exit status (#9).
 
 ## [2.0.0] - 2026-11-05
 

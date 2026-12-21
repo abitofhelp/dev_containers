@@ -27,7 +27,7 @@
 #   • GNAT native compiler, GPRbuild, and GNATprove (SPARK)
 #   • PostgreSQL client development (libpq 18, psql)
 #   • Embedded development (ARM Cortex-M bare-metal, ARM Cortex-A Linux)
-#   • Formal documents (Typst)
+#   • Formal documents (Typst) and diagrams (PlantUML, Graphviz)
 #   • OpenAPI 3.1 contracts (openapi-spec-validator and vacuum)
 #   • Python 3 (virtual environment at /opt/venv, with pytest)
 #   • Zsh interactive shell
@@ -108,6 +108,9 @@ ARG GNAT_VERSION=16.1.0
 ARG GNATPROVE_VERSION=16.1.0
 ARG GPRBUILD_VERSION=26.0.1
 ARG OPENAPI_SPEC_VALIDATOR_VERSION=0.9.0
+ARG PLANTUML_SHA256_AMD64=ff48ceb0e2c01d80fa96f09d44c84c00f9b8625f711ccc64cd34de57742ba801
+ARG PLANTUML_SHA256_ARM64=ea47dd16801b249cf27a641acae507eae9398fcaa1794d94095f2da2c7ffc48a
+ARG PLANTUML_VERSION=1.2026.10
 ARG PYTEST_VERSION=9.2.0
 ARG TYPST_SHA256_AMD64=a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
 ARG TYPST_SHA256_ARM64=5aa8d74a3d906e60ea12a66ac2f37f8eef1b14cbad7182a745e393a10c23dcee
@@ -211,6 +214,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     # ------------------------------------------------------------------
     gcc-arm-linux-gnueabihf \
     libc6-dev-armhf-cross \
+    # ------------------------------------------------------------------
+    # Diagrams: Graphviz for PlantUML layouts, and fonts for text metrics
+    # ------------------------------------------------------------------
+    fontconfig \
+    fonts-dejavu-core \
+    graphviz \
  && locale-gen en_US.UTF-8 \
  && update-locale LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 \
  && rm -rf /var/lib/apt/lists/*
@@ -348,6 +357,27 @@ RUN set -eux; \
     echo "${TYPST_SHA256}  ${TYPST_TAR}" | sha256sum -c -; \
     tar xf "${TYPST_TAR}"; \
     install -m 0755 "typst-${TYPST_ARCH}-unknown-linux-musl/typst" /usr/local/bin/typst; \
+    rm -rf /tmp/*
+
+# ----------------------------------------------------------------------------
+# PlantUML (diagrams), native build with no JVM, per architecture.  The
+# helper libraries in the archive must stay next to the executable.
+# ----------------------------------------------------------------------------
+RUN set -eux; \
+    case "$(uname -m)" in \
+      x86_64)  PLANTUML_ARCH="amd64" ; PLANTUML_SHA256="${PLANTUML_SHA256_AMD64}" ;; \
+      aarch64) PLANTUML_ARCH="arm64" ; PLANTUML_SHA256="${PLANTUML_SHA256_ARM64}" ;; \
+      *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
+    esac; \
+    cd /tmp; \
+    PLANTUML_ZIP="native-plantuml-linux-${PLANTUML_ARCH}-${PLANTUML_VERSION}.zip"; \
+    wget -q "https://github.com/plantuml/plantuml/releases/download/v${PLANTUML_VERSION}/${PLANTUML_ZIP}"; \
+    echo "${PLANTUML_SHA256}  ${PLANTUML_ZIP}" | sha256sum -c -; \
+    mkdir -p /opt/plantuml; \
+    unzip -q "${PLANTUML_ZIP}" -d /opt/plantuml; \
+    chmod -R a+rX,go-w /opt/plantuml; \
+    chmod 0755 /opt/plantuml/plantuml; \
+    ln -s /opt/plantuml/plantuml /usr/local/bin/plantuml; \
     rm -rf /tmp/*
 
 # ----------------------------------------------------------------------------

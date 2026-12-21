@@ -10,7 +10,7 @@
 # Run inside the image with the ada/ directory mounted at /workspace:
 #   bash tests/acceptance.sh
 #
-# Covers A1–A9, A11 and the in-container identity checks (I1–I4, issue #6). The
+# Covers A1–A9, A11, A12 and the in-container identity checks (I1–I4, issue #6). The
 # offline test (A10) needs two container runs and lives in the Makefile
 # (test-offline); launch-time identity behaviour is tested from the host by
 # tests/identity.sh.
@@ -135,6 +135,16 @@ check "A11 openapi-spec-validator refuses openapi_bad.yaml" \
     bash -c "! openapi-spec-validator '$TESTS_DIR/openapi/openapi_bad.yaml' >/dev/null 2>&1"
 check "A11 vacuum lints openapi_ok.yaml with no errors" \
     vacuum lint --no-banner --fail-severity error "$TESTS_DIR/openapi/openapi_ok.yaml"
+
+# A12 — PlantUML renders a sequence diagram and a Graphviz layout to
+# non-empty SVG.  PlantUML exits 0 even when it writes an empty file, so the
+# output is checked, not only the exit status (issue #9).
+check "A12 plantuml renders sequence.puml to a non-empty SVG" \
+    bash -c "cp '$TESTS_DIR/plantuml/sequence.puml' '$WORK/' && plantuml -tsvg '$WORK/sequence.puml' \
+             && grep -q '<svg' '$WORK/sequence.svg' && grep -q 'Client' '$WORK/sequence.svg'"
+check "A12 plantuml renders state.puml (Graphviz) to a non-empty SVG" \
+    bash -c "cp '$TESTS_DIR/plantuml/state.puml' '$WORK/' && plantuml -tsvg '$WORK/state.puml' \
+             && grep -q '<svg' '$WORK/state.svg' && grep -q 'Active' '$WORK/state.svg'"
 
 # A6 — libpq version.
 check "A6  libpq is $EXPECT_LIBPQ_MAJOR.x" \
