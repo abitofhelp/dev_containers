@@ -28,6 +28,7 @@
 #   • PostgreSQL client development (libpq 18, psql)
 #   • Embedded development (ARM Cortex-M bare-metal, ARM Cortex-A Linux)
 #   • Formal documents (Typst)
+#   • OpenAPI 3.1 contracts (openapi-spec-validator and vacuum)
 #   • Python 3 (virtual environment at /opt/venv, with pytest)
 #   • Zsh interactive shell
 #
@@ -106,11 +107,15 @@ ARG DEBIAN_FRONTEND=noninteractive
 ARG GNAT_VERSION=16.1.0
 ARG GNATPROVE_VERSION=16.1.0
 ARG GPRBUILD_VERSION=26.0.1
+ARG OPENAPI_SPEC_VALIDATOR_VERSION=0.9.0
 ARG PYTEST_VERSION=9.2.0
 ARG TYPST_SHA256_AMD64=a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
 ARG TYPST_SHA256_ARM64=5aa8d74a3d906e60ea12a66ac2f37f8eef1b14cbad7182a745e393a10c23dcee
 ARG TYPST_VERSION=0.15.1
 ARG UBUNTU_SNAPSHOT=20261103T000000Z
+ARG VACUUM_SHA256_AMD64=254ddc2bdf7a410d5db4956dcbba5c916bf14d6897d9788938de6d7ea2f8e2e9
+ARG VACUUM_SHA256_ARM64=d78293cd4cc4a0aa63d3cb17ecb43b7d1c51870f880588206ed3f1c3c1711150
+ARG VACUUM_VERSION=0.43.2
 
 # ----------------------------------------------------------------------------
 # Environment variables (alphabetized)
@@ -324,7 +329,9 @@ RUN set -eux; \
 # Python virtual environment (PEP 668) with pytest
 # ----------------------------------------------------------------------------
 RUN python3 -m venv /opt/venv \
- && /opt/venv/bin/pip install --no-cache-dir "pytest==${PYTEST_VERSION}" \
+ && /opt/venv/bin/pip install --no-cache-dir \
+      "pytest==${PYTEST_VERSION}" \
+      "openapi-spec-validator==${OPENAPI_SPEC_VALIDATOR_VERSION}" \
  && chmod -R a+rX,go-w /opt/venv
 
 # ----------------------------------------------------------------------------
@@ -341,6 +348,23 @@ RUN set -eux; \
     echo "${TYPST_SHA256}  ${TYPST_TAR}" | sha256sum -c -; \
     tar xf "${TYPST_TAR}"; \
     install -m 0755 "typst-${TYPST_ARCH}-unknown-linux-musl/typst" /usr/local/bin/typst; \
+    rm -rf /tmp/*
+
+# ----------------------------------------------------------------------------
+# vacuum (OpenAPI linter, Spectral-compatible rulesets), per architecture
+# ----------------------------------------------------------------------------
+RUN set -eux; \
+    case "$(uname -m)" in \
+      x86_64)  VACUUM_ARCH="x86_64" ; VACUUM_SHA256="${VACUUM_SHA256_AMD64}" ;; \
+      aarch64) VACUUM_ARCH="arm64"  ; VACUUM_SHA256="${VACUUM_SHA256_ARM64}" ;; \
+      *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
+    esac; \
+    cd /tmp; \
+    VACUUM_TAR="vacuum_${VACUUM_VERSION}_linux_${VACUUM_ARCH}.tar.gz"; \
+    wget -q "https://github.com/daveshanley/vacuum/releases/download/v${VACUUM_VERSION}/${VACUUM_TAR}"; \
+    echo "${VACUUM_SHA256}  ${VACUUM_TAR}" | sha256sum -c -; \
+    tar xzf "${VACUUM_TAR}" vacuum; \
+    install -m 0755 vacuum /usr/local/bin/vacuum; \
     rm -rf /tmp/*
 
 # ----------------------------------------------------------------------------

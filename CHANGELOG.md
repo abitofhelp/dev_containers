@@ -12,6 +12,15 @@ go 1.1.0, rust 1.0.2) are retired.
 
 ## [Unreleased]
 
+### Added
+
+- Ada image: OpenAPI 3.1 contract tools, pinned like the other tools.
+  `openapi-spec-validator` 0.9.0 (Apache-2.0) is installed in `/opt/venv`
+  and validates a document against the official OpenAPI schema.  `vacuum`
+  0.43.2 (MIT), a single binary verified by SHA-256, lints documents with
+  Spectral-compatible rulesets, so the image needs no Node.js.
+  `dev-doctor` reports both, and acceptance test A11 checks them.
+
 ## [2.0.0] - 2026-11-05
 
 Hardens how every image handles the runtime user (#6) and fixes non-root

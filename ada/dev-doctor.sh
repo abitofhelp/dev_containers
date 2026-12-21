@@ -47,6 +47,8 @@ report "psql"               psql --version
 report "Python"             python3 --version
 report "pytest"             pytest --version
 report "Typst"              typst --version
+report "openapi-spec-validator" sh -c 'pip show openapi-spec-validator | sed -n "s/^Version: //p"'
+report "vacuum"             vacuum version
 report "arm-none-eabi-gcc"  arm-none-eabi-gcc --version
 report "arm-linux-gcc"      arm-linux-gnueabihf-gcc --version
 report "OpenOCD"            sh -c 'openocd --version 2>&1'
