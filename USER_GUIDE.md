@@ -520,8 +520,13 @@ records its exact package list in
 `/usr/share/doc/dev-containers/packages-<arch>.txt`. CI also saves the list
 as a build artifact. Only `ca-certificates` comes from the live archive,
 because the snapshot service requires HTTPS; check that its version matches
-the snapshot's when you refresh (it did for `20261103T000000Z`). Refresh the image monthly, or
-sooner when an Ubuntu security notice affects a package in the image:
+the snapshot's when you refresh (it did for `20261220T000000Z`). Refresh the image monthly, or
+sooner when an Ubuntu security notice affects a package in the image.  A stale
+snapshot can also stop the image from building: when a live-archive update
+reaches a dependency of `ca-certificates` (as libssl did after
+`20261103T000000Z`, #12), the bootstrap installs a version newer than the
+snapshot, and later packages that need the snapshot's version can't install.
+A refresh fixes this:
 
 1. On a branch, update the `ubuntu:26.04` digest (see above) and advance
    `UBUNTU_SNAPSHOT` to a recent date (format `YYYYMMDDTHHMMSSZ`).
