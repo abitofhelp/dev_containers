@@ -12,6 +12,15 @@ go 1.1.0, rust 1.0.2) are retired.
 
 ## [Unreleased]
 
+### Fixed
+
+- Ada image: the build failed on both architectures because the
+  live-archive bootstrap installed libssl 3.5.5-1ubuntu3.8, newer than the
+  `20261103T000000Z` snapshot, so `libpq-dev` couldn't install (#12).  The
+  APT snapshot moves to `20261220T000000Z` and the `ubuntu:26.04` base to
+  its current digest, which also brings in the security updates since
+  November.
+
 ### Added
 
 - Ada image: OpenAPI 3.1 contract tools, pinned like the other tools.

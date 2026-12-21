@@ -94,7 +94,7 @@
 # ============================================================================
 # Pinned by digest for reproducibility (multi-architecture index). Update:
 #   docker buildx imagetools inspect ubuntu:26.04
-FROM ubuntu:26.04@sha256:6a06111c3b0a8600feadb270aec771dc239bf407b25625f93f44ab00e11f4d3c
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 # ----------------------------------------------------------------------------
 # Build arguments (alphabetized)
@@ -115,7 +115,7 @@ ARG PYTEST_VERSION=9.2.0
 ARG TYPST_SHA256_AMD64=a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
 ARG TYPST_SHA256_ARM64=5aa8d74a3d906e60ea12a66ac2f37f8eef1b14cbad7182a745e393a10c23dcee
 ARG TYPST_VERSION=0.15.1
-ARG UBUNTU_SNAPSHOT=20261103T000000Z
+ARG UBUNTU_SNAPSHOT=20261220T000000Z
 ARG VACUUM_SHA256_AMD64=254ddc2bdf7a410d5db4956dcbba5c916bf14d6897d9788938de6d7ea2f8e2e9
 ARG VACUUM_SHA256_ARM64=d78293cd4cc4a0aa63d3cb17ecb43b7d1c51870f880588206ed3f1c3c1711150
 ARG VACUUM_VERSION=0.43.2
