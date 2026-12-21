@@ -1,0 +1,33 @@
+openapi: 3.1.1
+info:
+  title: Acceptance fixture
+  version: 1.0.0
+  description: A minimal valid OpenAPI 3.1 document for acceptance test A11.
+  license:
+    name: BSD-3-Clause
+    identifier: BSD-3-Clause
+servers:
+  - url: https://example.invalid
+tags:
+  - name: health
+    description: Health check.
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Report health.
+      description: Reports that the service is running.
+      tags: [health]
+      responses:
+        '200':
+          description: The service is running.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    const: ok

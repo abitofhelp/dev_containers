@@ -10,7 +10,7 @@
 # Run inside the image with the ada/ directory mounted at /workspace:
 #   bash tests/acceptance.sh
 #
-# Covers A1–A9 and the in-container identity checks (I1–I4, issue #6). The
+# Covers A1–A9, A11 and the in-container identity checks (I1–I4, issue #6). The
 # offline test (A10) needs two container runs and lives in the Makefile
 # (test-offline); launch-time identity behaviour is tested from the host by
 # tests/identity.sh.
@@ -127,6 +127,14 @@ else
     fail "A5  gnatprove failed, but not with the expected overflow check"
     sed 's/^/      /' "$WORK/out.txt" | tail -20
 fi
+
+# A11 — OpenAPI tools accept a valid 3.1 document and refuse an invalid one.
+check "A11 openapi-spec-validator accepts openapi_ok.yaml" \
+    openapi-spec-validator "$TESTS_DIR/openapi/openapi_ok.yaml"
+check "A11 openapi-spec-validator refuses openapi_bad.yaml" \
+    bash -c "! openapi-spec-validator '$TESTS_DIR/openapi/openapi_bad.yaml' >/dev/null 2>&1"
+check "A11 vacuum lints openapi_ok.yaml with no errors" \
+    vacuum lint --no-banner --fail-severity error "$TESTS_DIR/openapi/openapi_ok.yaml"
 
 # A6 — libpq version.
 check "A6  libpq is $EXPECT_LIBPQ_MAJOR.x" \

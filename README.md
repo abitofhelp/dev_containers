@@ -159,6 +159,7 @@ and container environments, or debugging UID/mount issues.
 | **Build** | make, pkg-config |
 | **Pagers** | less, more, file, jq, lsof |
 | **Documentation** | typst (formal document compiler) |
+| **API contracts** (Ada image) | openapi-spec-validator, vacuum (OpenAPI 3.1 validation and linting) |
 
 See each image's Dockerfile for the full list of language-specific tools.
 
