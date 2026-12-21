@@ -49,6 +49,8 @@ report "pytest"             pytest --version
 report "Typst"              typst --version
 report "openapi-spec-validator" sh -c 'pip show openapi-spec-validator | sed -n "s/^Version: //p"'
 report "vacuum"             vacuum version
+report "PlantUML"           sh -c 'plantuml -version | head -1'
+report "Graphviz"           sh -c 'dot -V 2>&1'
 report "arm-none-eabi-gcc"  arm-none-eabi-gcc --version
 report "arm-linux-gcc"      arm-linux-gnueabihf-gcc --version
 report "OpenOCD"            sh -c 'openocd --version 2>&1'

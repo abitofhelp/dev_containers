@@ -1,0 +1,6 @@
+@startuml
+participant Client
+participant Service
+Client -> Service : request
+Service --> Client : answer
+@enduml

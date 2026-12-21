@@ -1,0 +1,5 @@
+@startuml
+[*] --> Pending
+Pending --> Active : accepted
+Active --> Ended
+@enduml
