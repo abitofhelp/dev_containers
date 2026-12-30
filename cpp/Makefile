@@ -61,7 +61,7 @@ help:
 	@echo "  test-podman-system   Smoke test (podman rootless)"
 	@echo "  save-system          Save the system image to dist/"
 	@echo "  show-tags-system     Show suggested tags"
-	@echo "  tag-system           Tag local image with system-gcc-13-clang-18"
+	@echo "  tag-system           Tag local image with system-gcc-13-clang-20"
 	@echo "  tag-latest-system    Tag local image as latest"
 	@echo ""
 	@echo "Docker convenience aliases:"
@@ -153,16 +153,16 @@ export TEST_SCRIPT_SYSTEM
 .PHONY: save
 save:
 	mkdir -p dist
-	$(CONTAINER_CLI) save -o dist/$(IMAGE_NAME)-gcc-13-clang-20.tar $(IMAGE_NAME)
+	$(CONTAINER_CLI) save -o dist/$(IMAGE_NAME)-gcc-13-clang-23.tar $(IMAGE_NAME)
 
 .PHONY: show-tags
 show-tags:
 	@echo "$(IMAGE_REF):latest"
-	@echo "$(IMAGE_REF):gcc-13-clang-20"
+	@echo "$(IMAGE_REF):gcc-13-clang-23"
 
 .PHONY: tag-version
 tag-version:
-	$(CONTAINER_CLI) tag $(IMAGE_NAME) $(IMAGE_REF):gcc-13-clang-20
+	$(CONTAINER_CLI) tag $(IMAGE_NAME) $(IMAGE_REF):gcc-13-clang-23
 
 # ----------------------------------------------------------------------------
 # Image management (system image)
@@ -170,13 +170,13 @@ tag-version:
 .PHONY: save-system
 save-system:
 	mkdir -p dist
-	$(CONTAINER_CLI) save -o dist/$(SYSTEM_IMAGE_NAME)-system-gcc-13-clang-18.tar $(SYSTEM_IMAGE_NAME)
+	$(CONTAINER_CLI) save -o dist/$(SYSTEM_IMAGE_NAME)-system-gcc-13-clang-20.tar $(SYSTEM_IMAGE_NAME)
 
 .PHONY: show-tags-system
 show-tags-system:
 	@echo "$(SYSTEM_IMAGE_REF):latest"
-	@echo "$(SYSTEM_IMAGE_REF):system-gcc-13-clang-18"
+	@echo "$(SYSTEM_IMAGE_REF):system-gcc-13-clang-20"
 
 .PHONY: tag-system
 tag-system:
-	$(CONTAINER_CLI) tag $(SYSTEM_IMAGE_NAME) $(SYSTEM_IMAGE_REF):system-gcc-13-clang-18
+	$(CONTAINER_CLI) tag $(SYSTEM_IMAGE_NAME) $(SYSTEM_IMAGE_REF):system-gcc-13-clang-20
