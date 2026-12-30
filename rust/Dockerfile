@@ -14,7 +14,8 @@
 #
 # This Dockerfile uses Ubuntu 24.04 as the base image and adds:
 #   - Rust stable toolchain via rustup (rustc, cargo, rustfmt, clippy,
-#     rust-analyzer, llvm-tools-preview)
+#     rust-src, rust-analyzer, llvm-tools-preview)
+#   - Static musl targets (x86_64/aarch64-unknown-linux-musl) with musl-tools
 #   - Embedded bare-metal targets (including Teensy 4.1 / Cortex-M7)
 #   - ARM Cortex-A Linux cross-compilation target
 #   - cargo-binstall for fast binary installs
@@ -22,6 +23,7 @@
 #   - cargo-binutils for cargo objcopy / .hex generation
 #   - teensy_loader_cli for PJRC Teensy programming
 #   - cargo-generate, cargo-expand, sccache
+#   - cargo-audit and cargo-deny for dependency auditing
 #   - mold fast linker
 #
 # Single image only. Ubuntu 24.04's apt Rust is 1.75, far behind stable
@@ -37,6 +39,10 @@
 #     and Teensy 4.1 / NXP i.MX RT1062 Cortex-M7)
 #   - Build tools: cargo, mold linker, sccache (opt-in)
 #   - Static analysis: clippy, rustfmt
+#   - Supply chain: cargo-audit (RustSec advisories), cargo-deny (licenses,
+#     bans, advisories, sources)
+#   - Static Linux binaries: musl targets; crates with C code (for example,
+#     aws-lc-sys) compile it with musl-gcc for the native architecture
 #   - Python 3 + venv
 #   - Zsh interactive shell
 #
@@ -76,28 +82,32 @@
 #   cross-compiler (like arm-none-eabi-gcc) is needed for bare-metal targets.
 #
 # ============================================================================
-# Pinned by digest for reproducibility. Update periodically:
-#   nerdctl pull ubuntu:24.04
-#   nerdctl image inspect ubuntu:24.04 | grep -A1 RepoDigests
-FROM ubuntu:24.04@sha256:d1e2e92c075e5ca139d51a140fff46f84315c0fdce203eab2807c7e495eff4f9
+# Pinned by digest for reproducibility (multi-architecture index). Update:
+#   docker buildx imagetools inspect ubuntu:24.04
+FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
 
 # ----------------------------------------------------------------------------
 # Build arguments (alphabetized)
 # ----------------------------------------------------------------------------
-ARG CARGO_BINSTALL_SHA256_AMD64=cf2a4b54494ea8555d6349685e9a301efc1051d9fba6308c76914b2486f8700f
-ARG CARGO_BINSTALL_SHA256_ARM64=c55962a0115f9716b709216de7f8bdd59d6ba8738779e60b051b4593f677717a
-ARG CARGO_BINSTALL_VERSION=1.18.1
+ARG CARGO_AUDIT_VERSION=0.23.0
+ARG CARGO_BINSTALL_SHA256_AMD64=de50c507b1af1c336d4d2f509af572a432a635d5555168d9990648a537ad4e1a
+ARG CARGO_BINSTALL_SHA256_ARM64=73c7779ddadec62e9186622613e2ac6c3afa5501b7dfbbefe06c095e053a54b9
+ARG CARGO_BINSTALL_VERSION=1.31.0
 ARG CARGO_BINUTILS_VERSION=0.4.0
-ARG CARGO_EXPAND_VERSION=1.0.121
-ARG CARGO_GENERATE_VERSION=0.23.8
+ARG CARGO_DENY_VERSION=0.22.3
+ARG CARGO_EXPAND_VERSION=1.0.132
+ARG CARGO_GENERATE_VERSION=0.26.1
 ARG DEBIAN_FRONTEND=noninteractive
-ARG PROBE_RS_TOOLS_VERSION=0.31.0
-ARG PYTEST_VERSION=9.0.3
-ARG RUST_VERSION=1.95.0
-ARG SCCACHE_VERSION=0.14.0
-ARG TYPST_SHA256_AMD64=a6044cbad2a954deb921167e257e120ac0a16b20339ec01121194ff9d394996d
-ARG TYPST_SHA256_ARM64=491b101aa40a3a7ea82a3f8a6232cabb4e6a7e233810082e5ac812d43fdcd47a
-ARG TYPST_VERSION=0.14.2
+ARG PROBE_RS_TOOLS_VERSION=0.32.0
+ARG PYTEST_VERSION=9.2.0
+ARG RUST_VERSION=1.101.0
+ARG RUSTUP_INIT_SHA256_AMD64=dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13
+ARG RUSTUP_INIT_SHA256_ARM64=62688ed6e38d7331725d3d7d6029811188350be85d74f07f6edf22929a8a9125
+ARG RUSTUP_VERSION=1.29.4
+ARG SCCACHE_VERSION=0.23.0
+ARG TYPST_SHA256_AMD64=a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
+ARG TYPST_SHA256_ARM64=5aa8d74a3d906e60ea12a66ac2f37f8eef1b14cbad7182a745e393a10c23dcee
+ARG TYPST_VERSION=0.15.1
 
 # ----------------------------------------------------------------------------
 # Environment variables (alphabetized)
@@ -148,6 +158,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     # ------------------------------------------------------------------
     mold \
     # ------------------------------------------------------------------
+    # Static Linux binaries: musl C toolchain (musl-gcc) for crates that
+    # compile C code, such as aws-lc-sys, ring, and zstd-sys
+    # ------------------------------------------------------------------
+    musl-dev \
+    musl-tools \
+    # ------------------------------------------------------------------
     # General development tools
     # ------------------------------------------------------------------
     bzip2 \
@@ -192,28 +208,45 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # ----------------------------------------------------------------------------
 # Rustup + pinned toolchain
 #
-# rustup verifies downloaded toolchains against Rust's signing key, so no
-# separate SHA256 is required for the toolchain itself.
-# ----------------------------------------------------------------------------
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
-    sh -s -- -y --default-toolchain "${RUST_VERSION}" --profile default \
- && rustup component add rust-analyzer llvm-tools-preview \
- && chmod -R a+rX /opt/rustup /opt/cargo
-
-# ----------------------------------------------------------------------------
-# Embedded targets (installed via rustup)
+# rustup-init is pinned by version and verified by SHA-256 (published at
+# static.rust-lang.org/rustup/archive/<version>/<target>/rustup-init.sha256).
+# rustup verifies downloaded toolchain components against the SHA-256 sums in
+# the signed channel manifest. The default profile includes rustc, cargo,
+# rustfmt, clippy, and rust-docs.
+#
+# Cross-compilation targets are added in the same layer, so the permission
+# fix-up at the end does not copy the whole toolchain into a second layer.
 #
 # thumbv7em-none-eabihf is the Rust target used by Teensy 4.1's
 # NXP i.MX RT1062 ARM Cortex-M7 with hardware floating point.
+#
+# The musl targets build static Linux binaries. Pure-Rust crates build for
+# either musl target; crates that compile C code need musl-gcc, which
+# musl-tools provides for the native architecture only.
 # ----------------------------------------------------------------------------
-RUN rustup target add \
-    thumbv6m-none-eabi \
-    thumbv7m-none-eabi \
-    thumbv7em-none-eabi \
-    thumbv7em-none-eabihf \
-    thumbv8m.main-none-eabihf \
-    armv7-unknown-linux-gnueabihf \
- && chmod -R a+rX /opt/rustup
+RUN set -eux; \
+    case "$(uname -m)" in \
+      x86_64)  RUSTUP_TRIPLE="x86_64-unknown-linux-gnu"  ; RUSTUP_INIT_SHA256="${RUSTUP_INIT_SHA256_AMD64}" ;; \
+      aarch64) RUSTUP_TRIPLE="aarch64-unknown-linux-gnu" ; RUSTUP_INIT_SHA256="${RUSTUP_INIT_SHA256_ARM64}" ;; \
+      *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
+    esac; \
+    wget -qO /tmp/rustup-init \
+        "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/${RUSTUP_TRIPLE}/rustup-init"; \
+    echo "${RUSTUP_INIT_SHA256}  /tmp/rustup-init" | sha256sum -c -; \
+    chmod 0755 /tmp/rustup-init; \
+    /tmp/rustup-init -y --no-modify-path --default-toolchain "${RUST_VERSION}" --profile default; \
+    rm -f /tmp/rustup-init; \
+    rustup component add rust-src rust-analyzer llvm-tools-preview; \
+    rustup target add \
+        aarch64-unknown-linux-musl \
+        x86_64-unknown-linux-musl \
+        thumbv6m-none-eabi \
+        thumbv7m-none-eabi \
+        thumbv7em-none-eabi \
+        thumbv7em-none-eabihf \
+        thumbv8m.main-none-eabihf \
+        armv7-unknown-linux-gnueabihf; \
+    chmod -R a+rX /opt/rustup /opt/cargo
 
 # ----------------------------------------------------------------------------
 # cargo-binstall (release tarball, SHA256-verified)
@@ -237,6 +270,8 @@ RUN ARCH=$(dpkg --print-architecture) \
 # upstream release; cargo verifies crate metadata against crates.io.
 # ----------------------------------------------------------------------------
 RUN cargo binstall -y --no-symlinks \
+    "cargo-audit@${CARGO_AUDIT_VERSION}" \
+    "cargo-deny@${CARGO_DENY_VERSION}" \
     "probe-rs-tools@${PROBE_RS_TOOLS_VERSION}" \
     "cargo-binutils@${CARGO_BINUTILS_VERSION}" \
     "cargo-generate@${CARGO_GENERATE_VERSION}" \
@@ -279,13 +314,16 @@ RUN echo "" \
  && cargo --version \
  && rustfmt --version \
  && cargo clippy --version \
+ && test -d "$(rustc --print sysroot)/lib/rustlib/src/rust/library" \
  && rust-analyzer --version \
  && cargo objcopy --version \
  && echo "" \
- && echo "=== Embedded targets ===" \
+ && echo "=== Installed targets ===" \
  && rustup target list --installed \
  && echo "" \
  && echo "=== Cargo tools ===" \
+ && cargo audit --version \
+ && cargo deny --version \
  && probe-rs --version \
  && cargo-generate --version \
  && cargo-expand --version \
@@ -293,6 +331,7 @@ RUN echo "" \
  && echo "" \
  && echo "=== System tools ===" \
  && mold --version \
+ && musl-gcc --version | head -1 \
  && arm-linux-gnueabihf-gcc --version | head -1 \
  && gdb-multiarch --version | head -1 \
  && echo "" \
@@ -317,17 +356,22 @@ USER root
 RUN pip3 install --no-cache-dir --break-system-packages "pytest==${PYTEST_VERSION}"
 
 # ----------------------------------------------------------------------------
-# Typst (formal document compiler)
+# Typst (formal document compiler), per architecture
 # ----------------------------------------------------------------------------
-RUN ARCH=$(dpkg --print-architecture) \
- && if [ "$ARCH" = "amd64" ]; then TYPST_ARCH="x86_64"; TYPST_SHA256="${TYPST_SHA256_AMD64}"; \
-    elif [ "$ARCH" = "arm64" ]; then TYPST_ARCH="aarch64"; TYPST_SHA256="${TYPST_SHA256_ARM64}"; \
-    else echo "Unsupported architecture: $ARCH" && exit 1; fi \
- && wget -q "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-${TYPST_ARCH}-unknown-linux-musl.tar.xz" \
- && echo "${TYPST_SHA256}  typst-${TYPST_ARCH}-unknown-linux-musl.tar.xz" | sha256sum -c - \
- && tar xf "typst-${TYPST_ARCH}-unknown-linux-musl.tar.xz" \
- && install -m 0755 "typst-${TYPST_ARCH}-unknown-linux-musl/typst" /usr/local/bin/typst \
- && rm -rf typst-*-unknown-linux-musl*
+RUN set -eux; \
+    case "$(uname -m)" in \
+      x86_64)  TYPST_ARCH="x86_64"  ; TYPST_SHA256="${TYPST_SHA256_AMD64}" ;; \
+      aarch64) TYPST_ARCH="aarch64" ; TYPST_SHA256="${TYPST_SHA256_ARM64}" ;; \
+      *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
+    esac; \
+    cd /tmp; \
+    TYPST_TAR="typst-${TYPST_ARCH}-unknown-linux-musl.tar.xz"; \
+    wget -q "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/${TYPST_TAR}"; \
+    echo "${TYPST_SHA256}  ${TYPST_TAR}" | sha256sum -c -; \
+    tar xf "${TYPST_TAR}"; \
+    install -m 0755 "typst-${TYPST_ARCH}-unknown-linux-musl/typst" /usr/local/bin/typst; \
+    rm -rf /tmp/typst-*; \
+    typst --version
 
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
