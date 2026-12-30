@@ -164,6 +164,29 @@ test-podman:
 		$(IMAGE_NAME) \
 		bash -c "$$TEST_SCRIPT"
 
+# Shared document and contract tools (common/doc-tools), as the session user.
+.PHONY: test-doc-tools
+test-doc-tools:
+	$(CONTAINER_CLI) run --rm \
+		-e HOST_UID=$(HOST_UID) \
+		-e HOST_GID=$(HOST_GID) \
+		-e HOST_USER=$(HOST_USER) \
+		-v "$(REPO_ROOT)tests":/tests:ro \
+		$(IMAGE_NAME) \
+		bash /tests/doc-tools.sh
+
+ifdef SYSTEM_IMAGE_NAME
+.PHONY: test-doc-tools-system
+test-doc-tools-system:
+	$(CONTAINER_CLI) run --rm \
+		-e HOST_UID=$(HOST_UID) \
+		-e HOST_GID=$(HOST_GID) \
+		-e HOST_USER=$(HOST_USER) \
+		-v "$(REPO_ROOT)tests":/tests:ro \
+		$(SYSTEM_IMAGE_NAME) \
+		bash /tests/doc-tools.sh
+endif
+
 ifdef SYSTEM_IMAGE_NAME
 .PHONY: test-system
 test-system:

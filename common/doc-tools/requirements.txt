@@ -1,0 +1,19 @@
+# ============================================================================
+# requirements.txt — Python packages installed in /opt/venv in every image
+# ============================================================================
+# Copyright (c) 2026 Michael Gardner, A Bit of Help, Inc.
+# SPDX-License-Identifier: BSD-3-Clause
+# See LICENSE file in the project root.
+# ============================================================================
+#
+# The packages that projects use directly.  PyYAML, jsonschema, and
+# referencing arrive with openapi-spec-validator anyway; they are listed
+# here because contract-check scripts import them directly.  Every
+# package, including the indirect ones, is pinned in constraints.txt.
+# ============================================================================
+
+jsonschema==4.26.0
+openapi-spec-validator==0.9.0
+pytest==9.2.0
+PyYAML==6.0.5
+referencing==0.37.0

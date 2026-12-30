@@ -39,6 +39,7 @@ help:
 	@echo "  test                 Smoke test (nerdctl rootless)"
 	@echo "  test-docker          Smoke test (docker rootful)"
 	@echo "  test-podman          Smoke test (podman rootless)"
+	@echo "  test-doc-tools       Document and contract tool checks (tests/doc-tools.sh)"
 	@echo "  save                 Save the image to dist/"
 	@echo "  show-tags            Show suggested tags"
 	@echo "  tag-version          Tag local image with Go version"
