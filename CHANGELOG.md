@@ -12,6 +12,37 @@ go 1.1.0, rust 1.0.2) are retired.
 
 ## [Unreleased]
 
+### Changed
+
+- Go image: Go 1.27.5 (from 1.26.1), golangci-lint 2.16.0 (from 2.11.4,
+  which refuses to lint `go 1.27` modules; 2.16.0 is built with go1.27.4),
+  gopls 0.25.0, Delve 1.28.0, staticcheck 2026.2.2, protoc-gen-go 1.36.12,
+  protoc-gen-go-grpc 1.6.2, buf 1.76.0, and Bazelisk 1.31.0, each pinned and
+  verified by SHA-256 or the Go checksum database.  The Go tools are built
+  with `GOTOOLCHAIN=local`, so a tool that needs a newer Go fails the build
+  instead of downloading another toolchain, and the build cache is removed,
+  which shrinks the image by about 0.5 GB.
+- Go image: APT packages come from a dated Ubuntu snapshot
+  (`UBUNTU_SNAPSHOT=20261220T000000Z`) on both architectures, and the image
+  records its package list in
+  `/usr/share/doc/dev-containers/packages-<arch>.txt`, as in the Ada image.
+  On Ubuntu 24.04 the snapshot service does not cover `ports.ubuntu.com`,
+  where noble's arm64 packages live, so the sources point directly at the
+  snapshot URL instead of using `APT::Snapshot`.
+- Rust image: Rust 1.101.0 (from 1.95.0), with `rust-src` added.  rustup-init
+  1.29.4 is downloaded by version and verified by SHA-256, replacing the
+  unverified `sh.rustup.rs` script.  cargo-binstall 1.31.0, probe-rs-tools
+  0.32.0, cargo-generate 0.26.1, cargo-expand 1.0.132, and sccache 0.23.0.
+  The toolchain and its targets are installed in one layer, so the
+  permission fix-up no longer copies the toolchain into a second layer.
+- C++ image: Clang 23 from apt.llvm.org (from Clang 20, which that
+  repository last updated in August 2025), over HTTPS, and vcpkg 2026.10.16
+  (from 2026.03.18).  The image tag becomes `gcc-13-clang-23`.
+- C++ system image: Clang 20 from noble-updates (from Clang 18).  The image
+  tag becomes `system-gcc-13-clang-20`.
+- Go, Rust, and C++ images: Typst 0.15.1 and pytest 9.2.0, as in the Ada
+  image, and the current `ubuntu:24.04` digest.
+
 ### Fixed
 
 - Ada image: the build failed on both architectures because the
@@ -23,6 +54,15 @@ go 1.1.0, rust 1.0.2) are retired.
 
 ### Added
 
+- Go image: govulncheck 1.11.0, which reports known vulnerabilities that
+  the code actually reaches, in its dependencies and the Go standard library.
+- Rust image: cargo-audit 0.23.0 (RustSec advisories) and cargo-deny 0.22.3
+  (licenses, bans, advisories, and sources), installed with cargo-binstall
+  at pinned versions.
+- Rust image: the `x86_64-unknown-linux-musl` and
+  `aarch64-unknown-linux-musl` targets with `musl-tools`, so crates that
+  compile C code, such as `aws-lc-sys`, build static musl binaries for the
+  image's own architecture.
 - Ada image: OpenAPI 3.1 contract tools, pinned like the other tools.
   `openapi-spec-validator` 0.9.0 (Apache-2.0) is installed in `/opt/venv`
   and validates a document against the official OpenAPI schema.  `vacuum`
