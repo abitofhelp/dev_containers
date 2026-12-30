@@ -152,14 +152,24 @@ and container environments, or debugging UID/mount issues.
 | **Search** | ripgrep (rg), fd-find (fdfind), fzf |
 | **Network** | curl, wget, rsync |
 | **Archives** | tar, zip, unzip, xz, gzip, bzip2 |
-| **Python** | python3, pip3, python3-venv |
+| **Python** | python3, pip3, python3-venv; a virtual environment at `/opt/venv` (first on `PATH`) with pytest, PyYAML, jsonschema, and referencing |
 | **Shell** | zsh (default), bash, zsh-autosuggestions, zsh-syntax-highlighting |
 | **Container** | gosu, sudo |
 | **Debugger** | gdb, strace |
 | **Build** | make, pkg-config |
 | **Pagers** | less, more, file, jq, lsof |
-| **Documentation** | typst (formal document compiler); in the Ada image, plantuml and graphviz (diagrams) |
-| **API contracts** (Ada image) | openapi-spec-validator, vacuum (OpenAPI 3.1 validation and linting) |
+| **Documentation** | typst (formal document compiler), plantuml and graphviz (diagrams) |
+| **API contracts** | openapi-spec-validator, vacuum (OpenAPI 3.1 validation and linting) |
+
+The document and contract tools are the same in every image, at the same
+versions: Typst 0.15.1, PlantUML 1.2026.10 (the native build, no JVM),
+vacuum 0.43.2, openapi-spec-validator 0.9.0, and pytest 9.2.0.  They are
+installed by one shared script, `common/doc-tools/install.sh`, from the
+pins beside it (`versions.env`, `requirements.txt`, `constraints.txt`); each
+image keeps a copy in `/usr/share/doc/dev-containers/doc-tools/`.  Graphviz
+and the fonts come from each image's Ubuntu release, so `dot -V` differs
+between the Ada image (Ubuntu 26.04) and the others (Ubuntu 24.04).
+`make -f <lang>/Makefile test-doc-tools` checks them in an image.
 
 See each image's Dockerfile for the full list of language-specific tools.
 
@@ -234,11 +244,14 @@ Pin at the most specific level available:
 Avoid `@latest`, `stable`, `HEAD`, `main`, and unverified downloads. If
 you add a tool, add a `TOOLNAME_VERSION` (and `TOOLNAME_SHA256` where the
 tool ships a binary release) to the `ARG` block at the top of the
-Dockerfile.
+Dockerfile.  A tool that every image shares belongs in `common/doc-tools/`
+instead, where one change updates every image: binaries in `versions.env`
+with both SHA-256 checksums, and Python packages in `requirements.txt` with
+the full resolved set in `constraints.txt`.
 
 The Ada image is the current reference for this policy: the Ubuntu base
-image, Alire, GNAT, GPRbuild, GNATprove, Typst, and the Alire index are all
-pinned, with SHA256 verification where applicable.
+image, Alire, GNAT, GPRbuild, GNATprove, the shared document tools, and
+the Alire index are all pinned, with SHA256 verification where applicable.
 
 ## Deprecated Images
 
@@ -304,8 +317,9 @@ authenticate anyone. Authentication happens on the host.
 - Per-user settings come from `/etc/skel`.
 
 **sudo:** the account may run the package managers with `sudo` and no
-password: `apt-get` and `apt` in every image, plus `pip` (`/opt/venv/bin/pip`
-in the Ada image; `/usr/bin/pip3` elsewhere). This is a guardrail against
+password: `apt-get` and `apt` in every image, plus `pip`
+(`/opt/venv/bin/pip` in every image, and `/usr/bin/pip3` in the Go, Rust,
+and C++ images). This is a guardrail against
 accidental system changes, **not a security boundary**: installing packages
 runs code as root, so the container itself is the boundary. Configuration
 that needs root belongs in the image, or in a [derived image](#extending-the-images).
@@ -419,6 +433,8 @@ dev_containers/
 ├── entrypoint.sh            ← shared across all images
 ├── LICENSE
 ├── Makefile.common          ← shared Makefile targets
+├── common/doc-tools/        ← document and contract tools for every image
+├── tests/                   ← identity.sh, doc-tools.sh (any image)
 ├── README.md
 ├── USER_GUIDE.md
 ├── CHANGELOG.md
