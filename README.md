@@ -11,10 +11,10 @@ Teensy 4.1 bare-metal Rust support.
 | Image | Language | Base | Architectures | Embedded |
 |-------|----------|------|---------------|----------|
 | `dev-container-ada` | Ada (Alire: GNAT 16.1, GNATprove 16.1, GPRbuild 26.0.1; libpq 18) | Ubuntu 26.04 | amd64, arm64 | ARM GCC cross tools¹ |
-| `dev-container-cpp` | C++ (Clang 20, CMake, vcpkg) | Ubuntu 24.04 | amd64, arm64 | Cortex-M/A |
-| `dev-container-cpp-system` | C++ (GCC 13, Clang 18, apt) | Ubuntu 24.04 | amd64, arm64 | Cortex-M/A |
-| `dev-container-go` | Go 1.26.1, protobuf, Bazelisk | Ubuntu 24.04 | amd64, arm64 | — |
-| `dev-container-rust` | Rust 1.95.0 (rustup) | Ubuntu 24.04 | amd64, arm64 | Cortex-M/A, Teensy 4.1 |
+| `dev-container-cpp` | C++ (Clang 23, CMake, vcpkg) | Ubuntu 24.04 | amd64, arm64 | Cortex-M/A |
+| `dev-container-cpp-system` | C++ (GCC 13, Clang 20, apt) | Ubuntu 24.04 | amd64, arm64 | Cortex-M/A |
+| `dev-container-go` | Go 1.27.5, protobuf, Bazelisk | Ubuntu 24.04 | amd64, arm64 | — |
+| `dev-container-rust` | Rust 1.101.0 (rustup), musl | Ubuntu 24.04 | amd64, arm64 | Cortex-M/A, Teensy 4.1 |
 
 ¹ The Ada image includes the ARM GCC cross-compilers (`arm-none-eabi`,
 `arm-linux-gnueabihf`), OpenOCD, ST-Link tools, and `gdb-multiarch`. An
@@ -226,9 +226,9 @@ Pin at the most specific level available:
 - **Git clones** — check out a tagged release, not a moving branch.
 - **APT packages** — use versioned package names where available
   (`postgresql-client-18`, `clang-20`); Ubuntu's archive rotates exact
-  versions, so exact-version apt pinning is discouraged. The Ada image
-  instead pins APT to a dated Ubuntu snapshot (`UBUNTU_SNAPSHOT`) and
-  records its exact package list in
+  versions, so exact-version apt pinning is discouraged. The Ada and Go
+  images instead pin APT to a dated Ubuntu snapshot (`UBUNTU_SNAPSHOT`) and
+  record their exact package lists in
   `/usr/share/doc/dev-containers/packages-<arch>.txt`.
 
 Avoid `@latest`, `stable`, `HEAD`, `main`, and unverified downloads. If
@@ -431,18 +431,18 @@ dev_containers/
 │   ├── examples/hello_ada/
 │   └── tests/               ← acceptance tests and fixtures
 ├── cpp/
-│   ├── Dockerfile           ← upstream Clang 20, CMake, vcpkg
-│   ├── Dockerfile.system    ← system GCC 13, Clang 18
+│   ├── Dockerfile           ← upstream Clang 23, CMake, vcpkg
+│   ├── Dockerfile.system    ← system GCC 13, Clang 20
 │   ├── Makefile
 │   ├── .zshrc
 │   └── examples/hello_cpp/
 ├── go/
-│   ├── Dockerfile           ← Go 1.26.1, protobuf, Bazelisk
+│   ├── Dockerfile           ← Go 1.27.5, protobuf, Bazelisk
 │   ├── Makefile
 │   ├── .zshrc
 │   └── examples/hello_go/
 └── rust/
-    ├── Dockerfile           ← Rust 1.95.0 via rustup
+    ├── Dockerfile           ← Rust 1.101.0 via rustup
     ├── Makefile
     ├── .zshrc
     └── examples/hello_rust/

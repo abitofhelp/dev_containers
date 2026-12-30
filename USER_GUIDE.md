@@ -76,8 +76,8 @@ tags remain available. Use `dev-container-ada` instead.
 
 | Image | Base | Compiler | Architectures |
 |-------|------|----------|---------------|
-| `dev-container-cpp` | Ubuntu 24.04 | Clang 20, CMake 4.x, vcpkg | amd64, arm64 |
-| `dev-container-cpp-system` | Ubuntu 24.04 | GCC 13, Clang 18, CMake 3.28 | amd64, arm64 |
+| `dev-container-cpp` | Ubuntu 24.04 | Clang 23, CMake 4.x, vcpkg | amd64, arm64 |
+| `dev-container-cpp-system` | Ubuntu 24.04 | GCC 13, Clang 20, CMake 3.28 | amd64, arm64 |
 
 The default uses upstream LLVM and Kitware repositories for the latest
 toolchain.  The system image uses only Ubuntu apt packages for supply-chain
@@ -94,17 +94,31 @@ not supported.
 
 ### 0.3 Go
 
-Single image: `dev-container-go` on Ubuntu 24.04 with Go 1.26.1 from the
-official tarball.  Includes protobuf/gRPC stack (protoc, buf, protoc-gen-go)
-and Bazelisk.
+Single image: `dev-container-go` on Ubuntu 24.04 with Go 1.27.5 from the
+official tarball.  Includes gopls, Delve, staticcheck, golangci-lint,
+govulncheck, the protobuf/gRPC stack (protoc, buf, protoc-gen-go,
+protoc-gen-go-grpc), and Bazelisk.  APT packages come from a dated Ubuntu
+snapshot (`UBUNTU_SNAPSHOT`), as in the Ada image; on Ubuntu 24.04 the
+sources point directly at the snapshot URL, because the snapshot service does
+not cover `ports.ubuntu.com`, where noble's arm64 packages live.
 
 ### 0.4 Rust
 
-Single image: `dev-container-rust` on Ubuntu 24.04 with Rust 1.95.0 via
-rustup. Includes embedded targets (Cortex-M0 through M33), the
-`thumbv7em-none-eabihf` target used by Teensy 4.1, `cargo objcopy` via
-`cargo-binutils`, `teensy_loader_cli`, probe-rs, cargo-binstall, and mold
-linker.
+Single image: `dev-container-rust` on Ubuntu 24.04 with Rust 1.101.0 via
+rustup (with clippy, rustfmt, and rust-src). Includes embedded targets
+(Cortex-M0 through M33), the `thumbv7em-none-eabihf` target used by Teensy
+4.1, `cargo objcopy` via `cargo-binutils`, `teensy_loader_cli`, probe-rs,
+cargo-binstall, cargo-audit, cargo-deny, and mold linker.
+
+**Static musl binaries:** the `x86_64-unknown-linux-musl` and
+`aarch64-unknown-linux-musl` targets are installed, with `musl-tools`.
+Crates that compile C code (for example, `aws-lc-sys`, the default
+`rustls` provider) build static binaries for the image's own architecture:
+`cargo build --release --target aarch64-unknown-linux-musl` on arm64.
+musl-gcc exists only for the native architecture, so a crate with C code
+cannot target the other architecture's musl.  Pure-Rust crates can, with
+`rust-lld` as the linker, for example
+`CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`.
 
 ---
 
@@ -500,11 +514,21 @@ docker buildx imagetools inspect ubuntu:24.04   # other images
   update `ALIRE_INDEX_COMMIT` in `ada/Dockerfile`.
 - **Ada (system)**: Deprecated; not updated.
 - **C++ (upstream)**: Update LLVM/CMake repo keys and versions in
-  `cpp/Dockerfile`.
-- **C++ (system)**: Tied to Ubuntu's package versions.
-- **Go**: Update the Go tarball URL and SHA256 in `go/Dockerfile`.
+  `cpp/Dockerfile` (`CLANG_VERSION` is the newest numbered
+  `llvm-toolchain-noble-<N>` at apt.llvm.org that is a release, not trunk),
+  and the tag in `cpp/Makefile` and `.github/workflows/docker-publish.yml`.
+- **C++ (system)**: Tied to Ubuntu's package versions; use the newest
+  versioned `clang-<N>` that noble ships (noble-updates).
+- **Go**: Update `GO_VERSION` and both SHA256 checksums (from
+  `https://go.dev/dl/?mode=json`) in `go/Dockerfile`, and the version in
+  `go/Makefile` and `.github/workflows/docker-publish.yml`. golangci-lint
+  must be built with a Go at least as new as the modules it lints, so
+  update it with Go. Refresh `UBUNTU_SNAPSHOT` and the `ubuntu:24.04`
+  digest as for the Ada image.
 - **Rust**: Update `RUST_VERSION` in `rust/Dockerfile` (installed via
-  `rustup` at build time).
+  `rustup` at build time). To update rustup itself, update `RUSTUP_VERSION`
+  and both `RUSTUP_INIT_SHA256_*` values (from
+  `https://static.rust-lang.org/rustup/archive/<version>/<target>/rustup-init.sha256`).
 
 ### Alire
 
