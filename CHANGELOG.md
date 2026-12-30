@@ -42,6 +42,18 @@ go 1.1.0, rust 1.0.2) are retired.
   tag becomes `system-gcc-13-clang-20`.
 - Go, Rust, and C++ images: Typst 0.15.1 and pytest 9.2.0, as in the Ada
   image, and the current `ubuntu:24.04` digest.
+- All images: the document and contract tools are installed by one shared
+  script, `common/doc-tools/install.sh`, from one set of pins
+  (`versions.env` for the binaries and their SHA-256 checksums,
+  `requirements.txt` and `constraints.txt` for the Python packages), so
+  every image has the same versions.  The Ada image's tools and versions
+  are unchanged; its per-tool `ARG`s move to the shared files.  Each image
+  keeps a copy of the pins in `/usr/share/doc/dev-containers/doc-tools/`.
+- Go, Rust, and C++ images: pytest moves from the system Python
+  (`pip3 install --break-system-packages`) to the virtual environment
+  `/opt/venv`, which is first on `PATH`, as in the Ada image.  The session
+  user may run `/opt/venv/bin/pip` with `sudo`; `/usr/bin/pip3` stays
+  allowed.
 
 ### Fixed
 
@@ -54,6 +66,20 @@ go 1.1.0, rust 1.0.2) are retired.
 
 ### Added
 
+- Go, Rust, and C++ images: the document and contract tools that the Ada
+  image already had, at the same versions: PlantUML 1.2026.10 (the native
+  build, no JVM) with Graphviz, `fontconfig`, and `fonts-dejavu-core`;
+  vacuum 0.43.2; and, in `/opt/venv`, openapi-spec-validator 0.9.0 with
+  PyYAML 6.0.5, jsonschema 4.26.0, and referencing 0.37.0, which
+  contract-check scripts import directly.  Graphviz comes from each
+  image's Ubuntu release: package 2.42.2 on Ubuntu 24.04 (`dot -V`
+  reports 2.43.0) and 14.1.2 on Ubuntu 26.04.
+- All images: `tests/doc-tools.sh` and the `test-doc-tools` Makefile target
+  (`test-doc-tools-system` for the C++ system image) check, as the session
+  user, that Typst renders a PDF, that PlantUML renders sequence and
+  Graphviz layouts to non-empty SVG, that vacuum and openapi-spec-validator
+  accept a valid OpenAPI 3.1 document and refuse an invalid one, and that
+  `/opt/venv` matches the pins and is read-only except through `sudo`.
 - Go image: govulncheck 1.11.0, which reports known vulnerabilities that
   the code actually reaches, in its dependencies and the Go standard library.
 - Rust image: cargo-audit 0.23.0 (RustSec advisories) and cargo-deny 0.22.3

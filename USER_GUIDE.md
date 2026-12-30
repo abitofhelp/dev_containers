@@ -16,6 +16,23 @@
 
 ## 0. Choosing an Image
 
+Every image has the same document and contract tools, at the same versions,
+from the shared `common/doc-tools/` directory:
+
+| Tool | Version | Purpose |
+|------|---------|---------|
+| Typst | 0.15.1 | Formal documents |
+| PlantUML | 1.2026.10 (native build, no JVM) | Diagrams, with Graphviz and fonts from the image's Ubuntu release |
+| vacuum | 0.43.2 | OpenAPI linting (Spectral-compatible rulesets) |
+| openapi-spec-validator | 0.9.0 | OpenAPI 3.1 validation, in `/opt/venv` |
+| pytest | 9.2.0 | Tests, in `/opt/venv` |
+| PyYAML, jsonschema, referencing | 6.0.5, 4.26.0, 0.37.0 | Contract-check scripts, in `/opt/venv` |
+
+`/opt/venv` is first on `PATH` and read-only for the session user.  Its
+exact package set is pinned in `common/doc-tools/constraints.txt`, which
+each image also keeps in `/usr/share/doc/dev-containers/doc-tools/`.
+`make -f <lang>/Makefile test-doc-tools` checks the tools in an image.
+
 ### 0.1 Ada
 
 | Image | Base | Compiler | Architectures |
@@ -80,8 +97,10 @@ tags remain available. Use `dev-container-ada` instead.
 | `dev-container-cpp-system` | Ubuntu 24.04 | GCC 13, Clang 20, CMake 3.28 | amd64, arm64 |
 
 The default uses upstream LLVM and Kitware repositories for the latest
-toolchain.  The system image uses only Ubuntu apt packages for supply-chain
-auditability.
+toolchain.  The system image uses only Ubuntu apt packages for its
+compilers and build tools, for supply-chain auditability.  The shared
+document and contract tools are the exception: pinned release binaries
+verified by SHA-256, and PyPI packages in `/opt/venv`.
 
 **vcpkg (`dev-container-cpp`):** use manifest mode (a `vcpkg.json` in the
 project, with CMake's `-DCMAKE_TOOLCHAIN_FILE=/opt/vcpkg/scripts/buildsystems/vcpkg.cmake`).
@@ -475,8 +494,8 @@ non-root user.
 ### Scoped sudo
 
 The session user may run only the package managers with `sudo`, without a
-password: `apt-get` and `apt`, plus `pip` (`/opt/venv/bin/pip` in the Ada
-image, `/usr/bin/pip3` elsewhere). The rule is written to
+password: `apt-get` and `apt`, plus `pip` (`/opt/venv/bin/pip` in every
+image, and `/usr/bin/pip3` in the Go, Rust, and C++ images). The rule is written to
 `/etc/sudoers.d/dev-tools` at startup and checked with `visudo`.
 
 This is an operational guardrail, **not a security boundary**: installing a
@@ -529,6 +548,20 @@ docker buildx imagetools inspect ubuntu:24.04   # other images
   `rustup` at build time). To update rustup itself, update `RUSTUP_VERSION`
   and both `RUSTUP_INIT_SHA256_*` values (from
   `https://static.rust-lang.org/rustup/archive/<version>/<target>/rustup-init.sha256`).
+
+### Document and contract tools (every image)
+
+Typst, PlantUML, vacuum, and the `/opt/venv` packages are pinned once, in
+`common/doc-tools/`, and installed by `common/doc-tools/install.sh` in every
+Dockerfile.  To update them:
+
+1. For a binary, change its version and both SHA-256 checksums (amd64 and
+   arm64) in `versions.env`, from the release's assets.
+2. For a Python package, change `requirements.txt`, install it without
+   constraints in a scratch virtual environment, and replace the list in
+   `constraints.txt` with the output of `pip freeze`.
+3. Rebuild every image (the build fails on a checksum mismatch or a broken
+   requirement) and run `make -f <lang>/Makefile test-doc-tools` on each.
 
 ### Alire
 
