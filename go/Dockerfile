@@ -13,11 +13,12 @@
 # Docker Image: ghcr.io/abitofhelp/dev-container-go
 #
 # This Dockerfile uses Ubuntu 24.04 as the base image and adds:
-#   • Go 1.26.1 from the official tarball (go.dev)
+#   • Go 1.27.5 from the official tarball (go.dev)
 #   • Protobuf compiler and Go gRPC plugins
 #   • Buf for protobuf linting and management
 #   • Bazelisk for Bazel build system (Bzlmod)
 #   • Go development tools: gopls, dlv, staticcheck, golangci-lint
+#   • govulncheck (Go vulnerability database scanner)
 #
 # Recommended for:
 #   • Cloud platform development (microservices, APIs, gRPC)
@@ -72,36 +73,37 @@
 #   MODULE.bazel in the project.
 #
 # ============================================================================
-# Pinned by digest for reproducibility. Update periodically:
-#   nerdctl pull ubuntu:24.04
-#   nerdctl image inspect ubuntu:24.04 | grep -A1 RepoDigests
-FROM ubuntu:24.04@sha256:d1e2e92c075e5ca139d51a140fff46f84315c0fdce203eab2807c7e495eff4f9
+# Pinned by digest for reproducibility (multi-architecture index). Update:
+#   docker buildx imagetools inspect ubuntu:24.04
+FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
 
 # ----------------------------------------------------------------------------
 # Build arguments (alphabetized)
 # ----------------------------------------------------------------------------
-ARG BAZELISK_SHA256_AMD64=fd8fdff418a1758887520fa42da7e6ae39aefc788cf5e7f7bb8db6934d279fc4
-ARG BAZELISK_SHA256_ARM64=4c8d966e40ac2c4efcc7f1a5a5cceef2c0a2f16b957e791fa7a867cce31e8fcb
-ARG BAZELISK_VERSION=v1.25.0
-ARG BUF_SHA256_AMD64=154ea883ce098eac4fa106ff9ee4e4964bb97f809dd8ec9c34a432b466ce1494
-ARG BUF_SHA256_ARM64=5d630153d4d7aae1093f964ed15f1391ce9288f2d4192a4818c18443b3565bbf
-ARG BUF_VERSION=1.50.0
+ARG BAZELISK_SHA256_AMD64=37c6c243a5a0d2cb6a16a74012c108c47ae9eb5c0455251881e66e7f393a4ce1
+ARG BAZELISK_SHA256_ARM64=202bd85dfd6b427187ffa0cf4892dbae7796ddd37a66f69c75519260492c4aaf
+ARG BAZELISK_VERSION=v1.31.0
+ARG BUF_SHA256_AMD64=a5207dc47826c273d84ce310b803e802c44d5de7d00e999ab3f240905696a0b8
+ARG BUF_SHA256_ARM64=fdb1d5ab6aedbc5b87974e6266ac45c34335fc68675682809871185d0df8ed49
+ARG BUF_VERSION=1.76.0
 ARG DEBIAN_FRONTEND=noninteractive
-ARG DELVE_VERSION=v1.26.1
-ARG GO_SHA256_AMD64=031f088e5d955bab8657ede27ad4e3bc5b7c1ba281f05f245bcc304f327c987a
-ARG GO_SHA256_ARM64=a290581cfe4fe28ddd737dde3095f3dbeb7f2e4065cab4eae44dfc53b760c2f7
-ARG GO_VERSION=1.26.1
-ARG GOLANGCI_LINT_SHA256_AMD64=200c5b7503f67b59a6743ccf32133026c174e272b930ee79aa2aa6f37aca7ef1
-ARG GOLANGCI_LINT_SHA256_ARM64=3bcfa2e6f3d32b2bf5cd75eaa876447507025e0303698633f722a05331988db4
-ARG GOLANGCI_LINT_VERSION=2.11.4
-ARG GOPLS_VERSION=v0.21.1
-ARG PROTOC_GEN_GO_GRPC_VERSION=v1.6.1
-ARG PROTOC_GEN_GO_VERSION=v1.36.11
-ARG PYTEST_VERSION=9.0.3
-ARG STATICCHECK_VERSION=2026.1
-ARG TYPST_SHA256_AMD64=a6044cbad2a954deb921167e257e120ac0a16b20339ec01121194ff9d394996d
-ARG TYPST_SHA256_ARM64=491b101aa40a3a7ea82a3f8a6232cabb4e6a7e233810082e5ac812d43fdcd47a
-ARG TYPST_VERSION=0.14.2
+ARG DELVE_VERSION=v1.28.0
+ARG GO_SHA256_AMD64=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
+ARG GO_SHA256_ARM64=6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb
+ARG GO_VERSION=1.27.5
+ARG GOLANGCI_LINT_SHA256_AMD64=9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758
+ARG GOLANGCI_LINT_SHA256_ARM64=528fd13315d32c624407cbd1f8e0193cbb469c3911ff5c998fbc5a40091e1066
+ARG GOLANGCI_LINT_VERSION=2.16.0
+ARG GOPLS_VERSION=v0.25.0
+ARG GOVULNCHECK_VERSION=v1.11.0
+ARG PROTOC_GEN_GO_GRPC_VERSION=v1.6.2
+ARG PROTOC_GEN_GO_VERSION=v1.36.12
+ARG PYTEST_VERSION=9.2.0
+ARG STATICCHECK_VERSION=2026.2.2
+ARG TYPST_SHA256_AMD64=a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
+ARG TYPST_SHA256_ARM64=5aa8d74a3d906e60ea12a66ac2f37f8eef1b14cbad7182a745e393a10c23dcee
+ARG TYPST_VERSION=0.15.1
+ARG UBUNTU_SNAPSHOT=20261220T000000Z
 
 # ----------------------------------------------------------------------------
 # Environment variables (alphabetized)
@@ -115,6 +117,33 @@ ENV LANG=en_US.UTF-8 \
     TZ=UTC
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+# ----------------------------------------------------------------------------
+# APT snapshot (reproducible package versions on amd64 and arm64)
+# ----------------------------------------------------------------------------
+# - The snapshot service is HTTPS-only, so ca-certificates is installed from
+#   the live archive first.
+# - On Ubuntu 24.04, arm64 packages are served from ports.ubuntu.com, which
+#   the snapshot service does not cover, and the live archive.ubuntu.com has
+#   no arm64 indexes for noble. The Ada image's APT::Snapshot setting
+#   (Ubuntu 26.04) therefore does not apply here; instead every source is
+#   pointed directly at the dated snapshot of the main archive, which serves
+#   both architectures.
+# - The snapshot sources stay in the image, so packages installed later with
+#   apt match the image. To use the live archive instead, copy
+#   /usr/share/doc/dev-containers/ubuntu.sources.live over
+#   /etc/apt/sources.list.d/ubuntu.sources.
+# - Each image also records its exact package list in
+#   /usr/share/doc/dev-containers/packages-<arch>.txt.
+# ----------------------------------------------------------------------------
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends ca-certificates; \
+    install -d -m 0755 /usr/share/doc/dev-containers; \
+    cp /etc/apt/sources.list.d/ubuntu.sources /usr/share/doc/dev-containers/ubuntu.sources.live; \
+    sed -i -E "s#^URIs: .*#URIs: https://snapshot.ubuntu.com/ubuntu/${UBUNTU_SNAPSHOT}/#" \
+        /etc/apt/sources.list.d/ubuntu.sources; \
+    rm -rf /var/lib/apt/lists/*
 
 # ----------------------------------------------------------------------------
 # Base packages (alphabetized)
@@ -204,20 +233,19 @@ RUN ARCH=$(dpkg --print-architecture) \
 # ----------------------------------------------------------------------------
 # Install Go development tools (system-wide to /usr/local/bin)
 #
-# Versions are pinned via ARG; the Go module proxy verifies downloads
-# against each module's go.sum, so no separate SHA256 is required.
+# Versions are pinned via ARG; the go command verifies every module download
+# against the checksum database (sum.golang.org), so no separate SHA256 is
+# required. GOTOOLCHAIN=local makes a tool that needs a newer Go fail the
+# build instead of silently downloading another toolchain.
 # ----------------------------------------------------------------------------
-RUN GOBIN=/usr/local/bin GOPATH=/tmp/go-build \
-    go install "golang.org/x/tools/gopls@${GOPLS_VERSION}" \
- && GOBIN=/usr/local/bin GOPATH=/tmp/go-build \
-    go install "github.com/go-delve/delve/cmd/dlv@${DELVE_VERSION}" \
- && GOBIN=/usr/local/bin GOPATH=/tmp/go-build \
-    go install "honnef.co/go/tools/cmd/staticcheck@${STATICCHECK_VERSION}" \
- && GOBIN=/usr/local/bin GOPATH=/tmp/go-build \
-    go install "google.golang.org/protobuf/cmd/protoc-gen-go@${PROTOC_GEN_GO_VERSION}" \
- && GOBIN=/usr/local/bin GOPATH=/tmp/go-build \
-    go install "google.golang.org/grpc/cmd/protoc-gen-go-grpc@${PROTOC_GEN_GO_GRPC_VERSION}" \
- && rm -rf /tmp/go-build
+RUN export GOBIN=/usr/local/bin GOPATH=/tmp/go-build GOCACHE=/tmp/go-cache GOTOOLCHAIN=local \
+ && go install "golang.org/x/tools/gopls@${GOPLS_VERSION}" \
+ && go install "github.com/go-delve/delve/cmd/dlv@${DELVE_VERSION}" \
+ && go install "honnef.co/go/tools/cmd/staticcheck@${STATICCHECK_VERSION}" \
+ && go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}" \
+ && go install "google.golang.org/protobuf/cmd/protoc-gen-go@${PROTOC_GEN_GO_VERSION}" \
+ && go install "google.golang.org/grpc/cmd/protoc-gen-go-grpc@${PROTOC_GEN_GO_GRPC_VERSION}" \
+ && rm -rf /tmp/go-build /tmp/go-cache
 
 # ----------------------------------------------------------------------------
 # Install golangci-lint (release tarball, SHA256-verified)
@@ -270,6 +298,7 @@ RUN echo "" \
  && gopls version 2>&1 | head -1 \
  && dlv version 2>&1 | head -1 \
  && staticcheck --version \
+ && go version -m /usr/local/bin/govulncheck | grep -E '^[[:space:]]+mod[[:space:]]' \
  && golangci-lint --version 2>&1 | head -1 \
  && echo "" \
  && echo "=== Protobuf ===" \
@@ -292,17 +321,28 @@ USER root
 RUN pip3 install --no-cache-dir --break-system-packages "pytest==${PYTEST_VERSION}"
 
 # ----------------------------------------------------------------------------
-# Typst (formal document compiler)
+# Typst (formal document compiler), per architecture
 # ----------------------------------------------------------------------------
-RUN ARCH=$(dpkg --print-architecture) \
- && if [ "$ARCH" = "amd64" ]; then TYPST_ARCH="x86_64"; TYPST_SHA256="${TYPST_SHA256_AMD64}"; \
-    elif [ "$ARCH" = "arm64" ]; then TYPST_ARCH="aarch64"; TYPST_SHA256="${TYPST_SHA256_ARM64}"; \
-    else echo "Unsupported architecture: $ARCH" && exit 1; fi \
- && wget -q "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-${TYPST_ARCH}-unknown-linux-musl.tar.xz" \
- && echo "${TYPST_SHA256}  typst-${TYPST_ARCH}-unknown-linux-musl.tar.xz" | sha256sum -c - \
- && tar xf "typst-${TYPST_ARCH}-unknown-linux-musl.tar.xz" \
- && install -m 0755 "typst-${TYPST_ARCH}-unknown-linux-musl/typst" /usr/local/bin/typst \
- && rm -rf typst-*-unknown-linux-musl*
+RUN set -eux; \
+    case "$(uname -m)" in \
+      x86_64)  TYPST_ARCH="x86_64"  ; TYPST_SHA256="${TYPST_SHA256_AMD64}" ;; \
+      aarch64) TYPST_ARCH="aarch64" ; TYPST_SHA256="${TYPST_SHA256_ARM64}" ;; \
+      *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
+    esac; \
+    cd /tmp; \
+    TYPST_TAR="typst-${TYPST_ARCH}-unknown-linux-musl.tar.xz"; \
+    wget -q "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/${TYPST_TAR}"; \
+    echo "${TYPST_SHA256}  ${TYPST_TAR}" | sha256sum -c -; \
+    tar xf "${TYPST_TAR}"; \
+    install -m 0755 "typst-${TYPST_ARCH}-unknown-linux-musl/typst" /usr/local/bin/typst; \
+    rm -rf /tmp/typst-*; \
+    typst --version
+
+# ----------------------------------------------------------------------------
+# Record the exact package list for this architecture
+# ----------------------------------------------------------------------------
+RUN dpkg-query -W -f '${Package}\t${Version}\t${Architecture}\n' \
+      > "/usr/share/doc/dev-containers/packages-$(dpkg --print-architecture).txt"
 
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
