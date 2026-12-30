@@ -34,7 +34,10 @@
 #   • Build systems: CMake (latest), Ninja, Meson, Make
 #   • Package management: vcpkg
 #   • Static analysis: clang-tidy, clang-format, cppcheck
-#   • Python 3 + venv
+#   • Formal documents (Typst) and diagrams (PlantUML, Graphviz)
+#   • OpenAPI 3.1 contracts (openapi-spec-validator and vacuum)
+#   • Python 3 (virtual environment at /opt/venv: pytest, PyYAML,
+#     jsonschema, referencing)
 #   • Zsh interactive shell
 #
 # Supported architectures: linux/amd64, linux/arm64 (Apple Silicon).
@@ -45,6 +48,7 @@
 # - Dockerfile
 # - .dockerignore
 # - .zshrc
+# - common/doc-tools/ (shared document and contract tools)
 # - entrypoint.sh
 #
 # Build example:
@@ -81,10 +85,7 @@ FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e79042
 # ----------------------------------------------------------------------------
 ARG CLANG_VERSION=23
 ARG DEBIAN_FRONTEND=noninteractive
-ARG PYTEST_VERSION=9.2.0
-ARG TYPST_SHA256_AMD64=a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
-ARG TYPST_SHA256_ARM64=5aa8d74a3d906e60ea12a66ac2f37f8eef1b14cbad7182a745e393a10c23dcee
-ARG TYPST_VERSION=0.15.1
+ARG TARGETARCH
 ARG VCPKG_VERSION=2026.10.16
 
 # ----------------------------------------------------------------------------
@@ -93,7 +94,7 @@ ARG VCPKG_VERSION=2026.10.16
 ENV LANG=en_US.UTF-8 \
     LANGUAGE=en_US:en \
     LC_ALL=en_US.UTF-8 \
-    PATH=/usr/local/bin:${PATH} \
+    PATH=/opt/venv/bin:/usr/local/bin:${PATH} \
     SHELL=/usr/bin/zsh \
     TERM=xterm-256color \
     TZ=UTC \
@@ -306,27 +307,14 @@ RUN echo "" \
 USER root
 
 # ----------------------------------------------------------------------------
-# Python packages (pytest for test automation)
+# Document and contract tools shared by every image (common/doc-tools):
+# Typst, PlantUML with Graphviz, vacuum, and the Python virtual environment
+# /opt/venv (pytest, openapi-spec-validator, PyYAML, jsonschema,
+# referencing).  The pinned versions and checksums are in
+# common/doc-tools/versions.env and constraints.txt, kept in the image.
 # ----------------------------------------------------------------------------
-RUN pip3 install --no-cache-dir --break-system-packages "pytest==${PYTEST_VERSION}"
-
-# ----------------------------------------------------------------------------
-# Typst (formal document compiler), per architecture
-# ----------------------------------------------------------------------------
-RUN set -eux; \
-    case "$(uname -m)" in \
-      x86_64)  TYPST_ARCH="x86_64"  ; TYPST_SHA256="${TYPST_SHA256_AMD64}" ;; \
-      aarch64) TYPST_ARCH="aarch64" ; TYPST_SHA256="${TYPST_SHA256_ARM64}" ;; \
-      *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
-    esac; \
-    cd /tmp; \
-    TYPST_TAR="typst-${TYPST_ARCH}-unknown-linux-musl.tar.xz"; \
-    wget -q "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/${TYPST_TAR}"; \
-    echo "${TYPST_SHA256}  ${TYPST_TAR}" | sha256sum -c -; \
-    tar xf "${TYPST_TAR}"; \
-    install -m 0755 "typst-${TYPST_ARCH}-unknown-linux-musl/typst" /usr/local/bin/typst; \
-    rm -rf /tmp/typst-*; \
-    typst --version
+COPY common/doc-tools/ /usr/share/doc/dev-containers/doc-tools/
+RUN bash /usr/share/doc/dev-containers/doc-tools/install.sh "${TARGETARCH}"
 
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh

@@ -39,6 +39,7 @@ help:
 	@echo "  test                 Smoke test (nerdctl rootless)"
 	@echo "  test-docker          Smoke test (docker rootful)"
 	@echo "  test-podman          Smoke test (podman rootless)"
+	@echo "  test-doc-tools       Document and contract tool checks (tests/doc-tools.sh)"
 	@echo "  test-teensy41        Build-only Teensy 4.1 Rust .hex smoke test"
 	@echo "  test-teensy41-docker Build-only Teensy 4.1 smoke test with docker"
 	@echo "  test-teensy41-podman Build-only Teensy 4.1 smoke test with podman"

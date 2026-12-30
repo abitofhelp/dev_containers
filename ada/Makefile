@@ -55,6 +55,7 @@ help:
 	@echo "  doctor               Print every tool version in the image"
 	@echo "  test-docker          Acceptance tests A1-A9, I1-I4 (docker rootful)"
 	@echo "  test-podman          Acceptance tests A1-A9, I1-I4 (podman rootless)"
+	@echo "  test-doc-tools       Document and contract tool checks (tests/doc-tools.sh)"
 	@echo "  save                 Save the image to dist/"
 	@echo "  show-tags            Show suggested tags"
 	@echo "  tag-gnat             Tag local image with GNAT version"

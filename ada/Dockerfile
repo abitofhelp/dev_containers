@@ -29,7 +29,8 @@
 #   • Embedded development (ARM Cortex-M bare-metal, ARM Cortex-A Linux)
 #   • Formal documents (Typst) and diagrams (PlantUML, Graphviz)
 #   • OpenAPI 3.1 contracts (openapi-spec-validator and vacuum)
-#   • Python 3 (virtual environment at /opt/venv, with pytest)
+#   • Python 3 (virtual environment at /opt/venv: pytest, PyYAML,
+#     jsonschema, referencing)
 #   • Zsh interactive shell
 #
 # Supported architectures: linux/amd64, linux/arm64 (Apple Silicon).
@@ -42,6 +43,7 @@
 # - LICENSE
 # - ada/.zshrc
 # - ada/dev-doctor.sh
+# - common/doc-tools/ (shared document and contract tools)
 # - entrypoint.sh
 #
 # Default toolchain versions:
@@ -65,8 +67,10 @@
 # Reproducibility
 # ---------------
 # - The base image is pinned by digest.
-# - Alire, GNAT, GPRbuild, GNATprove, and Typst are pinned by version,
-#   and downloads are verified by SHA-256.
+# - Alire, GNAT, GPRbuild, and GNATprove are pinned by version, and
+#   downloads are verified by SHA-256.  The document and contract tools
+#   (Typst, PlantUML, vacuum, and the /opt/venv packages) are pinned once
+#   for every image in common/doc-tools/.
 # - The Alire community index is pinned to a commit (ALIRE_INDEX_COMMIT)
 #   and does not refresh automatically (index.auto_update = 0). Run
 #   `alr index --update-all` to fetch newer crates deliberately.
@@ -107,18 +111,8 @@ ARG DEBIAN_FRONTEND=noninteractive
 ARG GNAT_VERSION=16.1.0
 ARG GNATPROVE_VERSION=16.1.0
 ARG GPRBUILD_VERSION=26.0.1
-ARG OPENAPI_SPEC_VALIDATOR_VERSION=0.9.0
-ARG PLANTUML_SHA256_AMD64=ff48ceb0e2c01d80fa96f09d44c84c00f9b8625f711ccc64cd34de57742ba801
-ARG PLANTUML_SHA256_ARM64=ea47dd16801b249cf27a641acae507eae9398fcaa1794d94095f2da2c7ffc48a
-ARG PLANTUML_VERSION=1.2026.10
-ARG PYTEST_VERSION=9.2.0
-ARG TYPST_SHA256_AMD64=a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
-ARG TYPST_SHA256_ARM64=5aa8d74a3d906e60ea12a66ac2f37f8eef1b14cbad7182a745e393a10c23dcee
-ARG TYPST_VERSION=0.15.1
+ARG TARGETARCH
 ARG UBUNTU_SNAPSHOT=20261220T000000Z
-ARG VACUUM_SHA256_AMD64=254ddc2bdf7a410d5db4956dcbba5c916bf14d6897d9788938de6d7ea2f8e2e9
-ARG VACUUM_SHA256_ARM64=d78293cd4cc4a0aa63d3cb17ecb43b7d1c51870f880588206ed3f1c3c1711150
-ARG VACUUM_VERSION=0.43.2
 
 # ----------------------------------------------------------------------------
 # Environment variables (alphabetized)
@@ -214,12 +208,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     # ------------------------------------------------------------------
     gcc-arm-linux-gnueabihf \
     libc6-dev-armhf-cross \
-    # ------------------------------------------------------------------
-    # Diagrams: Graphviz for PlantUML layouts, and fonts for text metrics
-    # ------------------------------------------------------------------
-    fontconfig \
-    fonts-dejavu-core \
-    graphviz \
  && locale-gen en_US.UTF-8 \
  && update-locale LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 \
  && rm -rf /var/lib/apt/lists/*
@@ -246,8 +234,7 @@ RUN set -eux; \
     if getent passwd ubuntu >/dev/null; then userdel --remove ubuntu 2>/dev/null || userdel ubuntu; fi; \
     if getent group ubuntu >/dev/null; then groupdel ubuntu; fi; \
     rm -rf /home/ubuntu; \
-    install -d -m 0755 /etc/dev-containers; \
-    printf '%s\n' /opt/venv/bin/pip /opt/venv/bin/pip3 > /etc/dev-containers/sudo-commands
+    install -d -m 0755 /etc/dev-containers
 
 # ----------------------------------------------------------------------------
 # License
@@ -335,67 +322,14 @@ RUN set -eux; \
     alr toolchain
 
 # ----------------------------------------------------------------------------
-# Python virtual environment (PEP 668) with pytest
+# Document and contract tools shared by every image (common/doc-tools):
+# Typst, PlantUML with Graphviz, vacuum, and the Python virtual environment
+# /opt/venv (pytest, openapi-spec-validator, PyYAML, jsonschema,
+# referencing).  The pinned versions and checksums are in
+# common/doc-tools/versions.env and constraints.txt, kept in the image.
 # ----------------------------------------------------------------------------
-RUN python3 -m venv /opt/venv \
- && /opt/venv/bin/pip install --no-cache-dir \
-      "pytest==${PYTEST_VERSION}" \
-      "openapi-spec-validator==${OPENAPI_SPEC_VALIDATOR_VERSION}" \
- && chmod -R a+rX,go-w /opt/venv
-
-# ----------------------------------------------------------------------------
-# Typst (formal document compiler), per architecture
-# ----------------------------------------------------------------------------
-RUN set -eux; \
-    case "$(uname -m)" in \
-      x86_64)  TYPST_ARCH="x86_64"  ; TYPST_SHA256="${TYPST_SHA256_AMD64}" ;; \
-      aarch64) TYPST_ARCH="aarch64" ; TYPST_SHA256="${TYPST_SHA256_ARM64}" ;; \
-      *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
-    esac; \
-    TYPST_TAR="typst-${TYPST_ARCH}-unknown-linux-musl.tar.xz"; \
-    wget -q "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/${TYPST_TAR}"; \
-    echo "${TYPST_SHA256}  ${TYPST_TAR}" | sha256sum -c -; \
-    tar xf "${TYPST_TAR}"; \
-    install -m 0755 "typst-${TYPST_ARCH}-unknown-linux-musl/typst" /usr/local/bin/typst; \
-    rm -rf /tmp/*
-
-# ----------------------------------------------------------------------------
-# PlantUML (diagrams), native build with no JVM, per architecture.  The
-# helper libraries in the archive must stay next to the executable.
-# ----------------------------------------------------------------------------
-RUN set -eux; \
-    case "$(uname -m)" in \
-      x86_64)  PLANTUML_ARCH="amd64" ; PLANTUML_SHA256="${PLANTUML_SHA256_AMD64}" ;; \
-      aarch64) PLANTUML_ARCH="arm64" ; PLANTUML_SHA256="${PLANTUML_SHA256_ARM64}" ;; \
-      *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
-    esac; \
-    cd /tmp; \
-    PLANTUML_ZIP="native-plantuml-linux-${PLANTUML_ARCH}-${PLANTUML_VERSION}.zip"; \
-    wget -q "https://github.com/plantuml/plantuml/releases/download/v${PLANTUML_VERSION}/${PLANTUML_ZIP}"; \
-    echo "${PLANTUML_SHA256}  ${PLANTUML_ZIP}" | sha256sum -c -; \
-    mkdir -p /opt/plantuml; \
-    unzip -q "${PLANTUML_ZIP}" -d /opt/plantuml; \
-    chmod -R a+rX,go-w /opt/plantuml; \
-    chmod 0755 /opt/plantuml/plantuml; \
-    ln -s /opt/plantuml/plantuml /usr/local/bin/plantuml; \
-    rm -rf /tmp/*
-
-# ----------------------------------------------------------------------------
-# vacuum (OpenAPI linter, Spectral-compatible rulesets), per architecture
-# ----------------------------------------------------------------------------
-RUN set -eux; \
-    case "$(uname -m)" in \
-      x86_64)  VACUUM_ARCH="x86_64" ; VACUUM_SHA256="${VACUUM_SHA256_AMD64}" ;; \
-      aarch64) VACUUM_ARCH="arm64"  ; VACUUM_SHA256="${VACUUM_SHA256_ARM64}" ;; \
-      *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
-    esac; \
-    cd /tmp; \
-    VACUUM_TAR="vacuum_${VACUUM_VERSION}_linux_${VACUUM_ARCH}.tar.gz"; \
-    wget -q "https://github.com/daveshanley/vacuum/releases/download/v${VACUUM_VERSION}/${VACUUM_TAR}"; \
-    echo "${VACUUM_SHA256}  ${VACUUM_TAR}" | sha256sum -c -; \
-    tar xzf "${VACUUM_TAR}" vacuum; \
-    install -m 0755 vacuum /usr/local/bin/vacuum; \
-    rm -rf /tmp/*
+COPY common/doc-tools/ /usr/share/doc/dev-containers/doc-tools/
+RUN bash /usr/share/doc/dev-containers/doc-tools/install.sh "${TARGETARCH}"
 
 # ----------------------------------------------------------------------------
 # Record the exact package list for this architecture
