@@ -30,7 +30,7 @@ include $(_THIS_DIR)/../Makefile.common
 # ----------------------------------------------------------------------------
 .PHONY: help
 help:
-	@echo "Image (Dockerfile — Go 1.26.1, protobuf, Bazelisk — amd64 + arm64):"
+	@echo "Image (Dockerfile — Go 1.27.5, protobuf, Bazelisk — amd64 + arm64):"
 	@echo "  pull                 Pull the image from GHCR"
 	@echo "  build                Build the image"
 	@echo "  build-no-cache       Build the image without cache"
@@ -98,8 +98,10 @@ gopls version 2>&1 | head -1
 dlv version 2>&1 | head -1
 staticcheck --version
 golangci-lint --version 2>&1 | head -1
+go version -m "$$(command -v govulncheck)" | grep -E '^[[:space:]]+mod[[:space:]]'
 protoc --version
 buf --version
+typst --version
 echo "=== Test passed ==="
 endef
 export TEST_SCRIPT
@@ -110,13 +112,13 @@ export TEST_SCRIPT
 .PHONY: save
 save:
 	mkdir -p dist
-	$(CONTAINER_CLI) save -o dist/$(IMAGE_NAME)-go-1.26.1.tar $(IMAGE_NAME)
+	$(CONTAINER_CLI) save -o dist/$(IMAGE_NAME)-go-1.27.5.tar $(IMAGE_NAME)
 
 .PHONY: show-tags
 show-tags:
 	@echo "$(IMAGE_REF):latest"
-	@echo "$(IMAGE_REF):go-1.26.1"
+	@echo "$(IMAGE_REF):go-1.27.5"
 
 .PHONY: tag-version
 tag-version:
-	$(CONTAINER_CLI) tag $(IMAGE_NAME) $(IMAGE_REF):go-1.26.1
+	$(CONTAINER_CLI) tag $(IMAGE_NAME) $(IMAGE_REF):go-1.27.5
