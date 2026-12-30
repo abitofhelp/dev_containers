@@ -96,7 +96,10 @@ rustc --version
 cargo --version
 rustup target list --installed
 probe-rs --version
+cargo audit --version
+cargo deny --version
 mold --version
+musl-gcc --version | head -1
 arm-linux-gnueabihf-gcc --version | head -1
 check_teensy41_loader() {
     local status
