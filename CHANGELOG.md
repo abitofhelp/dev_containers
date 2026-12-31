@@ -12,6 +12,11 @@ go 1.1.0, rust 1.0.2) are retired.
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-31
+
+Refreshes the Go, Rust and C++ toolchains, and gives every image the same
+document and contract tools at the same versions.
+
 ### Changed
 
 - Go image: Go 1.27.5 (from 1.26.1), golangci-lint 2.16.0 (from 2.11.4,
