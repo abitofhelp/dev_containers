@@ -8,8 +8,8 @@
 
 # User Guide: dev_containers
 
-**Version**: 2.0.0
-**Date**: 2026-11-05
+**Version**: 2.1.0
+**Date**: 2026-12-31
 **Authors**: Michael Gardner, Claude (Anthropic), GPT (OpenAI)
 
 ---
